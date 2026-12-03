@@ -3,6 +3,12 @@ const path = require('path');
 const fs = require('fs');
 
 /**
+ * A file the upload refused (wrong type or kind). It is the sender's mistake, so it is a 400 with its message shown,
+ * not a 500 (which the error handler hides behind "Something went wrong").
+ */
+const fileRejection = (message) => Object.assign(new Error(message), { statusCode: 400 });
+
+/**
  * Generate filename with date/time formatter
  * Format: YYYYMMDD-HHMMSS-random.ext
  */
@@ -79,7 +85,7 @@ const exploreUploadDiskStorage = multer.diskStorage({
     } else if (file.fieldname === 'coverImage') {
       cb(null, exploreTempImageDir);
     } else {
-      cb(new Error(`Unknown explore upload field: ${file.fieldname}`));
+      cb(fileRejection(`Unknown explore upload field: ${file.fieldname}`));
     }
   },
   filename: (req, file, cb) => {
@@ -109,6 +115,9 @@ const fileFilter = (req, file, cb) => {
     'audio/mpeg',
     'audio/mp3',
     'audio/wav',
+    'audio/x-wav', // the same WAV audio, labelled differently by some browsers and systems
+    'audio/wave',
+    'audio/vnd.wave',
     'audio/ogg',
     'audio/webm',
     'audio/aac',
@@ -126,7 +135,7 @@ const fileFilter = (req, file, cb) => {
     cb(null, true);
   } else {
     cb(
-      new Error(
+      fileRejection(
         `Invalid file type. Allowed types: images (jpg, png, gif, webp), videos (mp4, mpeg, mov, avi, webm), audio (mp3, wav, ogg, aac), SCORM (zip)`
       ),
       false
@@ -144,7 +153,7 @@ const scormFileFilter = (req, file, cb) => {
   if (isZip) {
     cb(null, true);
   } else {
-    cb(new Error('SCORM file must be a ZIP file'), false);
+    cb(fileRejection('SCORM file must be a ZIP file'), false);
   }
 };
 
@@ -187,14 +196,14 @@ const uploadActivity = multer({
       if (isZip) {
         cb(null, true);
       } else {
-        cb(new Error('SCORM file must be a ZIP file'), false);
+        cb(fileRejection('SCORM file must be a ZIP file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       // Cover image must be an image
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else {
       cb(null, true);
@@ -219,16 +228,16 @@ const uploadActivityUpdate = multer({
       if (isZip) {
         cb(null, true);
       } else {
-        cb(new Error('SCORM file must be a ZIP file'), false);
+        cb(fileRejection('SCORM file must be a ZIP file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else {
-      cb(new Error('Only scormFile and coverImage are allowed for updates'), false);
+      cb(fileRejection('Only scormFile and coverImage are allowed for updates'), false);
     }
   },
   limits: {
@@ -250,13 +259,13 @@ const uploadBook = multer({
       if (isZip) {
         cb(null, true);
       } else {
-        cb(new Error('SCORM file must be a ZIP file'), false);
+        cb(fileRejection('SCORM file must be a ZIP file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else {
       cb(null, true);
@@ -281,16 +290,16 @@ const uploadBookUpdate = multer({
       if (isZip) {
         cb(null, true);
       } else {
-        cb(new Error('Package file must be a ZIP file'), false);
+        cb(fileRejection('Package file must be a ZIP file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else {
-      cb(new Error('Only scormFile and coverImage are allowed for updates'), false);
+      cb(fileRejection('Only scormFile and coverImage are allowed for updates'), false);
     }
   },
   limits: {
@@ -309,7 +318,7 @@ const uploadVideo = multer({
       if (file.mimetype.startsWith('video/')) {
         cb(null, true);
       } else {
-        cb(new Error('Video file must be a video file'), false);
+        cb(fileRejection('Video file must be a video file'), false);
       }
     } else if (file.fieldname === 'scormFile') {
       const isZip = file.mimetype === 'application/zip' || 
@@ -318,7 +327,7 @@ const uploadVideo = multer({
       if (isZip) {
         cb(null, true);
       } else {
-        cb(new Error('SCORM file must be a ZIP file'), false);
+        cb(fileRejection('SCORM file must be a ZIP file'), false);
       }
     } else if (file.fieldname === 'html5File') {
       const isZip = file.mimetype === 'application/zip' ||
@@ -327,13 +336,13 @@ const uploadVideo = multer({
       if (isZip) {
         cb(null, true);
       } else {
-        cb(new Error('HTML5 package must be a ZIP file'), false);
+        cb(fileRejection('HTML5 package must be a ZIP file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else {
       cb(null, true);
@@ -357,7 +366,7 @@ const uploadVideoUpdate = multer({
       if (file.mimetype.startsWith('video/')) {
         cb(null, true);
       } else {
-        cb(new Error('Video file must be a video file'), false);
+        cb(fileRejection('Video file must be a video file'), false);
       }
     } else if (file.fieldname === 'scormFile') {
       const isZip = file.mimetype === 'application/zip' ||
@@ -366,13 +375,13 @@ const uploadVideoUpdate = multer({
       if (isZip) {
         cb(null, true);
       } else {
-        cb(new Error('SCORM file must be a ZIP file'), false);
+        cb(fileRejection('SCORM file must be a ZIP file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else if (file.fieldname === 'html5File') {
       const isZip = file.mimetype === 'application/zip' ||
@@ -381,10 +390,10 @@ const uploadVideoUpdate = multer({
       if (isZip) {
         cb(null, true);
       } else {
-        cb(new Error('HTML5 package must be a ZIP file'), false);
+        cb(fileRejection('HTML5 package must be a ZIP file'), false);
       }
     } else {
-      cb(new Error('Invalid file field for video update'), false);
+      cb(fileRejection('Invalid file field for video update'), false);
     }
   },
   limits: {
@@ -405,19 +414,19 @@ const uploadAudioAssignment = multer({
       if (file.mimetype.startsWith('audio/')) {
         cb(null, true);
       } else {
-        cb(new Error('Reference audio must be an audio file'), false);
+        cb(fileRejection('Reference audio must be an audio file'), false);
       }
     } else if (file.fieldname === 'instructionVideo') {
       if (file.mimetype.startsWith('video/')) {
         cb(null, true);
       } else {
-        cb(new Error('Instruction video must be a video file'), false);
+        cb(fileRejection('Instruction video must be a video file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else {
       cb(null, true);
@@ -440,22 +449,22 @@ const uploadAudioAssignmentUpdate = multer({
       if (file.mimetype.startsWith('audio/')) {
         cb(null, true);
       } else {
-        cb(new Error('Reference audio must be an audio file'), false);
+        cb(fileRejection('Reference audio must be an audio file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else if (file.fieldname === 'instructionVideo') {
       if (file.mimetype.startsWith('video/')) {
         cb(null, true);
       } else {
-        cb(new Error('Instruction video must be a video file'), false);
+        cb(fileRejection('Instruction video must be a video file'), false);
       }
     } else {
-      cb(new Error('Only referenceAudio, coverImage, and instructionVideo are allowed for updates'), false);
+      cb(fileRejection('Only referenceAudio, coverImage, and instructionVideo are allowed for updates'), false);
     }
   },
   limits: {
@@ -475,10 +484,10 @@ const uploadCourse = multer({
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else {
-      cb(new Error('Only cover image is allowed'), false);
+      cb(fileRejection('Only cover image is allowed'), false);
     }
   },
   limits: {
@@ -496,13 +505,13 @@ const uploadChant = multer({
       if (file.mimetype.startsWith('audio/')) {
         cb(null, true);
       } else {
-        cb(new Error('Audio must be an audio file'), false);
+        cb(fileRejection('Audio must be an audio file'), false);
       }
     } else if (file.fieldname === 'instructionVideo') {
       if (file.mimetype.startsWith('video/')) {
         cb(null, true);
       } else {
-        cb(new Error('Instruction video must be a video file'), false);
+        cb(fileRejection('Instruction video must be a video file'), false);
       }
     } else if (file.fieldname === 'scormFile') {
       const isZip = file.mimetype === 'application/zip' || 
@@ -511,13 +520,13 @@ const uploadChant = multer({
       if (isZip) {
         cb(null, true);
       } else {
-        cb(new Error('SCORM file must be a ZIP file'), false);
+        cb(fileRejection('SCORM file must be a ZIP file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else {
       cb(null, true);
@@ -541,13 +550,13 @@ const uploadChantUpdate = multer({
       if (file.mimetype.startsWith('audio/')) {
         cb(null, true);
       } else {
-        cb(new Error('Audio must be an audio file'), false);
+        cb(fileRejection('Audio must be an audio file'), false);
       }
     } else if (file.fieldname === 'instructionVideo') {
       if (file.mimetype.startsWith('video/')) {
         cb(null, true);
       } else {
-        cb(new Error('Instruction video must be a video file'), false);
+        cb(fileRejection('Instruction video must be a video file'), false);
       }
     } else if (file.fieldname === 'scormFile') {
       const isZip = file.mimetype === 'application/zip' ||
@@ -556,16 +565,16 @@ const uploadChantUpdate = multer({
       if (isZip) {
         cb(null, true);
       } else {
-        cb(new Error('SCORM file must be a ZIP file'), false);
+        cb(fileRejection('SCORM file must be a ZIP file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else {
-      cb(new Error('Invalid file field for chant update'), false);
+      cb(fileRejection('Invalid file field for chant update'), false);
     }
   },
   limits: {
@@ -603,16 +612,16 @@ const uploadExplore = multer({
       if (file.mimetype.startsWith('video/')) {
         cb(null, true);
       } else {
-        cb(new Error('Video file must be a video file'), false);
+        cb(fileRejection('Video file must be a video file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else {
-      cb(new Error(`Unknown field: ${file.fieldname}`), false);
+      cb(fileRejection(`Unknown field: ${file.fieldname}`), false);
     }
   },
   limits: {
@@ -631,16 +640,16 @@ const uploadExploreUpdate = multer({
       if (file.mimetype.startsWith('video/')) {
         cb(null, true);
       } else {
-        cb(new Error('Video file must be a video file'), false);
+        cb(fileRejection('Video file must be a video file'), false);
       }
     } else if (file.fieldname === 'coverImage') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
-        cb(new Error('Cover image must be an image file'), false);
+        cb(fileRejection('Cover image must be an image file'), false);
       }
     } else {
-      cb(new Error('Only videoFile and coverImage are allowed for updates'), false);
+      cb(fileRejection('Only videoFile and coverImage are allowed for updates'), false);
     }
   },
   limits: {
@@ -668,7 +677,7 @@ const uploadKidsWallImage = multer({
       cb(null, true);
     } else {
       cb(
-        new Error('Invalid file type. Only image files (JPEG, PNG, GIF, WebP) are allowed'),
+        fileRejection('Invalid file type. Only image files (JPEG, PNG, GIF, WebP) are allowed'),
         false
       );
     }
@@ -686,15 +695,15 @@ const uploadProgramPrintable = multer({
   fileFilter: function (req, file, cb) {
     if (file.fieldname === 'pdfFile') {
       if (file.mimetype === 'application/pdf') return cb(null, true);
-      return cb(new Error('Printable must be a PDF file'), false);
+      return cb(fileRejection('Printable must be a PDF file'), false);
     }
 
     if (file.fieldname === 'coverImage') {
       if (file.mimetype && file.mimetype.startsWith('image/')) return cb(null, true);
-      return cb(new Error('Cover image must be an image file'), false);
+      return cb(fileRejection('Cover image must be an image file'), false);
     }
 
-    return cb(new Error(`Unknown field: ${file.fieldname}`), false);
+    return cb(fileRejection(`Unknown field: ${file.fieldname}`), false);
   },
   limits: {
     // PDFs tend to be small; allow up to 50MB
@@ -711,17 +720,17 @@ const uploadStarCamVocab = multer({
   fileFilter: function (req, file, cb) {
     if (file.fieldname === 'image') {
       if (file.mimetype && file.mimetype.startsWith('image/')) return cb(null, true);
-      return cb(new Error('image must be an image file'), false);
+      return cb(fileRejection('image must be an image file'), false);
     }
     if (file.fieldname === 'audio' || file.fieldname === 'introAudio' || file.fieldname === 'tryAgainAudio' || file.fieldname === 'successAudio') {
       if (file.mimetype && file.mimetype.startsWith('audio/')) return cb(null, true);
-      return cb(new Error(`${file.fieldname} must be an audio file`), false);
+      return cb(fileRejection(`${file.fieldname} must be an audio file`), false);
     }
     if (file.fieldname === 'pronunciationVideo') {
       if (file.mimetype && file.mimetype.startsWith('video/')) return cb(null, true);
-      return cb(new Error('pronunciationVideo must be a video file'), false);
+      return cb(fileRejection('pronunciationVideo must be a video file'), false);
     }
-    return cb(new Error(`Unknown field: ${file.fieldname}`), false);
+    return cb(fileRejection(`Unknown field: ${file.fieldname}`), false);
   },
   limits: {
     fileSize: 50 * 1024 * 1024,
@@ -739,9 +748,9 @@ const uploadStarCamVocab = multer({
 const uploadStarCamMissionImage = multer({
   storage: memoryStorage,
   fileFilter: function (req, file, cb) {
-    if (file.fieldname !== 'image') return cb(new Error(`Unknown field: ${file.fieldname}`), false);
+    if (file.fieldname !== 'image') return cb(fileRejection(`Unknown field: ${file.fieldname}`), false);
     if (file.mimetype && file.mimetype.startsWith('image/')) return cb(null, true);
-    return cb(new Error('image must be an image file'), false);
+    return cb(fileRejection('image must be an image file'), false);
   },
   limits: {
     fileSize: 20 * 1024 * 1024,
@@ -756,21 +765,21 @@ const uploadStarCamMissionMedia = multer({
   fileFilter: function (req, file, cb) {
     if (file.fieldname === 'shortVideo') {
       if (file.mimetype && file.mimetype.startsWith('video/')) return cb(null, true);
-      return cb(new Error('shortVideo must be a video file'), false);
+      return cb(fileRejection('shortVideo must be a video file'), false);
     }
     if (file.fieldname === 'missionIntroAudio') {
       if (file.mimetype && file.mimetype.startsWith('audio/')) return cb(null, true);
-      return cb(new Error('missionIntroAudio must be an audio file'), false);
+      return cb(fileRejection('missionIntroAudio must be an audio file'), false);
     }
     if (file.fieldname === 'rewardAudio') {
       if (file.mimetype && file.mimetype.startsWith('audio/')) return cb(null, true);
-      return cb(new Error('rewardAudio must be an audio file'), false);
+      return cb(fileRejection('rewardAudio must be an audio file'), false);
     }
     if (file.fieldname === 'rewardVideo') {
       if (file.mimetype && file.mimetype.startsWith('video/')) return cb(null, true);
-      return cb(new Error('rewardVideo must be a video file'), false);
+      return cb(fileRejection('rewardVideo must be a video file'), false);
     }
-    return cb(new Error(`Unknown field: ${file.fieldname}`), false);
+    return cb(fileRejection(`Unknown field: ${file.fieldname}`), false);
   },
   limits: {
     fileSize: 100 * 1024 * 1024,
@@ -786,9 +795,9 @@ const uploadStarCamMissionMedia = multer({
 const uploadStarCamDetectImage = multer({
   storage: memoryStorage,
   fileFilter: function (req, file, cb) {
-    if (file.fieldname !== 'image') return cb(new Error(`Unknown field: ${file.fieldname}`), false);
+    if (file.fieldname !== 'image') return cb(fileRejection(`Unknown field: ${file.fieldname}`), false);
     if (file.mimetype && file.mimetype.startsWith('image/')) return cb(null, true);
-    return cb(new Error('image must be an image file'), false);
+    return cb(fileRejection('image must be an image file'), false);
   },
   limits: {
     fileSize: 15 * 1024 * 1024,
@@ -801,10 +810,10 @@ const uploadCoverImage = uploadCourse;
 const uploadNotificationImage = multer({
   storage: memoryStorage,
   fileFilter: function (req, file, cb) {
-    if (file.fieldname !== 'image') return cb(new Error(`Unknown field: ${file.fieldname}`), false);
+    if (file.fieldname !== 'image') return cb(fileRejection(`Unknown field: ${file.fieldname}`), false);
     const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
     if (allowed.includes(file.mimetype)) return cb(null, true);
-    return cb(new Error('Notification image must be JPG, PNG, or WebP'), false);
+    return cb(fileRejection('Notification image must be JPG, PNG, or WebP'), false);
   },
   limits: {
     fileSize: 8 * 1024 * 1024,

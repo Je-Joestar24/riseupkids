@@ -21,6 +21,18 @@ function buildApp() {
     e.statusCode = 400;
     next(e);
   });
+  app.get('/too-large', (req, res, next) => {
+    const e = new Error('File too large');
+    e.name = 'MulterError';
+    e.code = 'LIMIT_FILE_SIZE';
+    next(e);
+  });
+  app.get('/odd-upload', (req, res, next) => {
+    const e = new Error('Unexpected field');
+    e.name = 'MulterError';
+    e.code = 'LIMIT_UNEXPECTED_FILE';
+    next(e);
+  });
   app.get('/cast', (req, res, next) => {
     const e = new Error('Cast to ObjectId failed');
     e.name = 'CastError';
@@ -75,6 +87,21 @@ describe('errorHandler', () => {
     const res = await request(buildApp()).get('/bad-request');
     expect(res.status).toBe(400);
     expect(res.body.message).toBe('email is required');
+  });
+
+  it('a file over the upload limit is a 413 that says so in production (not a hidden 500)', async () => {
+    process.env.NODE_ENV = 'production';
+    const res = await request(buildApp()).get('/too-large');
+    expect(res.status).toBe(413);
+    expect(res.body.message).toBe('That file is too large to upload. Please use a smaller file.');
+  });
+
+  it('any other refused upload is a 400 with a plain message in production', async () => {
+    process.env.NODE_ENV = 'production';
+    const res = await request(buildApp()).get('/odd-upload');
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe('That file could not be uploaded. Please check it and try again.');
+    expect(JSON.stringify(res.body)).not.toMatch(/Unexpected field/);
   });
 
   it('maps a Mongoose CastError to a 404 "Resource not found"', async () => {

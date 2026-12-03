@@ -14,8 +14,17 @@ const errorHandler = (err, req, res, next) => {
   let statusCode = Number.isInteger(err.statusCode) ? err.statusCode : 500;
   let message = err.message || 'Server Error';
 
-  // Mongoose-specific errors → safe 4xx
-  if (err.name === 'CastError') {
+  // An upload the server refused (multer): the sender's file is the problem, so say so with a 4xx. Without this it is
+  // a 500, which production hides behind "Something went wrong", and nobody can tell the file was too big.
+  if (err.name === 'MulterError') {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      statusCode = 413;
+      message = 'That file is too large to upload. Please use a smaller file.';
+    } else {
+      statusCode = 400;
+      message = 'That file could not be uploaded. Please check it and try again.';
+    }
+  } else if (err.name === 'CastError') {
     statusCode = 404;
     message = 'Resource not found';
   } else if (err.code === 11000) {
