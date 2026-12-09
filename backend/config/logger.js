@@ -21,6 +21,7 @@
  * fixes those, and tests/logging.noSecrets.test.js guards against regressions.
  */
 const pino = require('pino');
+const { IncomingMessage, ServerResponse } = require('http');
 
 const isProdLike = ['production', 'staging'].includes((process.env.NODE_ENV || '').toLowerCase());
 const isTest = (process.env.NODE_ENV || '').toLowerCase() === 'test';
@@ -104,6 +105,22 @@ function serializeError(e) {
   return out;
 }
 
+/** Default request shape if something logs a `req` without its own serializer: id, method, path (no query string). */
+function serializeReq(req) {
+  if (!req || typeof req !== 'object') return req;
+  return {
+    id: req.id,
+    method: req.method,
+    url: String(req.url || '').split('?')[0], // reset/verify links carry tokens in the query string
+  };
+}
+
+/** Default response shape: the status code only (headers can hold Set-Cookie). */
+function serializeRes(res) {
+  if (!res || typeof res !== 'object') return res;
+  return { statusCode: res.statusCode };
+}
+
 function isSensitiveKey(key) {
   const k = String(key).toLowerCase();
   if (PII_KEYS.has(k)) return true;
@@ -128,6 +145,13 @@ function scrub(value, seen = new WeakSet(), depth = 0) {
   if (typeof value === 'string') return scrubString(value);
   if (typeof value !== 'object') return value;
   if (value instanceof Date) return value;
+  // A live HTTP request/response (pino-http logs them under `req` / `res`): leave it to the req/res serializers below,
+  // which keep only the id, method, path and status. Deep-copying it here walked the whole socket/server/user graph on
+  // every request (slow) and lost the response's status on the way.
+  if (value instanceof IncomingMessage || value instanceof ServerResponse) return value;
+  // Raw file bytes (an uploaded file's `buffer`) are never worth logging, and copying them key by key (one entry per
+  // byte) froze the whole server for seconds per megabyte and used gigabytes of memory.
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return `[Binary ${value.byteLength} bytes]`;
   if (seen.has(value)) return '[Circular]';
   seen.add(value);
 
@@ -168,6 +192,8 @@ const pinoOptions = {
   serializers: {
     err: serializeError,
     error: serializeError,
+    req: serializeReq,
+    res: serializeRes,
   },
   hooks: {
     // Scrub the message string too (JWTs / bearer tokens / emails interpolated into a
@@ -195,11 +221,14 @@ if (!isProdLike && !isTest) {
 }
 
 // Capture the real pino methods BEFORE overriding, so the compat wrappers don't call themselves.
-const orig = {
-  info: baseLogger.info.bind(baseLogger),
-  warn: baseLogger.warn.bind(baseLogger),
-  error: baseLogger.error.bind(baseLogger),
-  debug: baseLogger.debug.bind(baseLogger),
+// They are NOT bound to baseLogger: a child logger (`req.log`, `logger.child({ ... })`, which pino-http uses for every
+// request) inherits these wrappers, and must log through ITSELF to keep its request id and serializers. Binding them to
+// the base logger made every child log as the base one, dropping the request id and logging whole request objects.
+const nativeLog = {
+  info: baseLogger.info,
+  warn: baseLogger.warn,
+  error: baseLogger.error,
+  debug: baseLogger.debug,
 };
 
 /**
@@ -208,13 +237,18 @@ const orig = {
  * pino 2-arg form `logger.info({ ... }, 'msg')` also works and is preferred in new code.
  */
 function compat(level) {
-  return (...args) => {
+  return function compatLog(...args) {
+    // `this` is the logger the method was called on (a child logger keeps its own context). A method taken off
+    // the logger (`const { error } = logger`) has no `this` (or the global object, in sloppy-mode code), so fall back
+    // to the base logger.
+    const self = this && this !== globalThis && typeof this.child === 'function' ? this : baseLogger;
+    const call = (...a) => nativeLog[level].apply(self, a);
     if (args.length === 0) return;
-    if (args.length === 1 && typeof args[0] === 'string') return orig[level](args[0]);
+    if (args.length === 1 && typeof args[0] === 'string') return call(args[0]);
     // Native pino form: (mergingObject, message[, ...interp])
     if (args.length >= 2 && args[0] && typeof args[0] === 'object' && !(args[0] instanceof Error) &&
         typeof args[1] === 'string' && args.every((a, i) => i === 0 || typeof a !== 'object')) {
-      return orig[level](args[0], args[1], ...args.slice(2));
+      return call(args[0], args[1], ...args.slice(2));
     }
     const merge = {};
     const parts = [];
@@ -232,7 +266,7 @@ function compat(level) {
       }
     }
     const msg = parts.join(' ');
-    return Object.keys(merge).length ? orig[level](merge, msg) : orig[level](msg);
+    return Object.keys(merge).length ? call(merge, msg) : call(msg);
   };
 }
 
