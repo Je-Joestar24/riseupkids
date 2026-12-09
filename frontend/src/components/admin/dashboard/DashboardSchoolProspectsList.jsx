@@ -213,6 +213,11 @@ const DashboardSchoolProspectsList = ({ sx }) => {
                       </Typography>
                       <Chip size="small" label={lang.label} color={lang.color} />
                       <Chip size="small" label={flodesk.label} color={flodesk.color} variant="outlined" />
+                      {prospect.whatsapp && prospect.whatsappValid === false && (
+                        <Tooltip title="This number looks wrong (country code, area code or digits), so WhatsApp may say it is not on WhatsApp. Check it with the person by email.">
+                          <Chip size="small" label="Check number" color="warning" variant="outlined" />
+                        </Tooltip>
+                      )}
                     </Box>
 
                     <Typography

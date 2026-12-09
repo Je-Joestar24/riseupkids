@@ -3,7 +3,7 @@ const {
   submitSchoolApplicationToFlodesk,
   getSchoolSegmentId,
 } = require('./flodeskService');
-const { buildWhatsAppLink } = require('./whatsappLinkService');
+const { buildWhatsAppLink, checkWhatsAppForList } = require('./whatsappLinkService');
 
 const VALID_ROLES = ['owner', 'principal', 'coordinator', 'teacher'];
 const VALID_CURRENT_ENGLISH = ['yes', 'no'];
@@ -215,6 +215,7 @@ async function listSchoolProspects(params = {}) {
 
   const items = (rawItems || []).map((prospect) => ({
     ...prospect,
+    ...checkWhatsAppForList(prospect.whatsapp, prospect.language),
     whatsappLink: buildWhatsAppLink({
       whatsapp: prospect.whatsapp,
       parentName: prospect.schoolName,

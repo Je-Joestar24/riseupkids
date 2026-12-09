@@ -103,11 +103,15 @@ const DashboardLeadsList = ({ sx }) => {
 
   const rows = useMemo(() => {
     return (items || []).map((lead) => {
-      const link = buildWhatsAppLink({
-        whatsapp: lead.whatsapp,
-        name: lead.parentName,
-        language: lead.language,
-      });
+      // The server already checked the number (country code, area code, length) and built the link from its standard
+      // form; the local builder is only a fallback for an old response without it.
+      const link =
+        lead.whatsappLink ||
+        buildWhatsAppLink({
+          whatsapp: lead.whatsapp,
+          name: lead.parentName,
+          language: lead.language,
+        });
       return { lead, link };
     });
   }, [items]);
@@ -221,6 +225,11 @@ const DashboardLeadsList = ({ sx }) => {
                         {lead.parentName}
                       </Typography>
                       <Chip size="small" label={chip.label} color={chip.color} />
+                      {lead.whatsapp && lead.whatsappValid === false && (
+                        <Tooltip title="This number looks wrong (country code, area code or digits), so WhatsApp may say it is not on WhatsApp. Check it with the person by email.">
+                          <Chip size="small" label="Check number" color="warning" variant="outlined" />
+                        </Tooltip>
+                      )}
                     </Box>
 
                     <Typography
@@ -233,7 +242,7 @@ const DashboardLeadsList = ({ sx }) => {
                       }}
                     >
                       {lead.email}
-                      {lead.whatsapp ? ` • ${cleaned || lead.whatsapp}` : ''}
+                      {lead.whatsapp ? ` • ${lead.whatsappE164 || cleaned || lead.whatsapp}` : ''}
                     </Typography>
                   </Box>
 

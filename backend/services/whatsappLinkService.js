@@ -1,3 +1,5 @@
+const { parseWhatsAppNumber } = require('../utils/whatsappNumber');
+
 function escapeForTemplate(value) {
   if (value == null) return '';
   return String(value).trim();
@@ -29,8 +31,23 @@ function buildWhatsAppMessage({ parentName, language }) {
   return `Hi ${name}! This is Viviana from Rise Up Kids 😊\nI saw that you registered to learn more about the program and wanted to see if you have any questions. I'd be happy to help!`;
 }
 
+/**
+ * The digits a wa.me link needs. A number that passes the check (see utils/whatsappNumber) is used in its standard
+ * international form; an older lead whose number cannot be checked still gets the digits as typed, as before.
+ */
+function resolveWhatsAppPhone(whatsapp, language) {
+  const checked = parseWhatsAppNumber(whatsapp, { language });
+  return checked.valid ? checked.e164.slice(1) : normalizeWhatsAppPhone(whatsapp);
+}
+
+/** For the admin lists: does the number pass the check, and what is its standard form. */
+function checkWhatsAppForList(whatsapp, language) {
+  const checked = parseWhatsAppNumber(whatsapp, { language });
+  return { whatsappValid: checked.valid, whatsappE164: checked.e164 };
+}
+
 function buildWhatsAppLink({ whatsapp, parentName, language }) {
-  const phone = normalizeWhatsAppPhone(whatsapp);
+  const phone = resolveWhatsAppPhone(whatsapp, language);
   if (!phone) return null;
   const message = buildWhatsAppMessage({ parentName, language });
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
@@ -40,5 +57,6 @@ module.exports = {
   normalizeWhatsAppPhone,
   buildWhatsAppMessage,
   buildWhatsAppLink,
+  checkWhatsAppForList,
 };
 

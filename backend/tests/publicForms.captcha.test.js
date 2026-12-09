@@ -51,7 +51,7 @@ let app;
 const VALID_INVITATION_BODY = {
   parentName: 'Test Parent',
   email: 'parent@example.com',
-  whatsapp: '+15551234567',
+  whatsapp: '+14155552671',
   age: 7,
   language: 'en',
   consent: true,
@@ -61,7 +61,7 @@ const VALID_SCHOOL_BODY = {
   schoolName: 'Test School',
   cityCountry: 'Austin, USA',
   role: 'principal',
-  whatsapp: '+15551234567',
+  whatsapp: '+14155552671',
   email: 'school@example.com',
   studentCount: '100',
   ageGroup: '6-10',

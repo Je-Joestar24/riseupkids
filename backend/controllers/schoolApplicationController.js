@@ -6,6 +6,7 @@ const {
   normalizeCurrentEnglish,
 } = require('../services/schoolProspect.services');
 const { verifyCaptcha } = require('../services/captcha.service');
+const { parseWhatsAppNumber } = require('../utils/whatsappNumber');
 
 /**
  * @desc    Submit schools page application (MongoDB + Flodesk segment by language)
@@ -91,6 +92,18 @@ async function submitSchoolApplication(req, res) {
       });
     }
 
+    // A number WhatsApp cannot open a chat with is refused here with a reason the form can show, instead of becoming
+    // a school contact nobody can message. Stored and sent on in its standard international form.
+    const whatsappCheck = parseWhatsAppNumber(whatsapp, { language: normalizeLanguage(language) });
+    if (!whatsappCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_WHATSAPP',
+        reason: whatsappCheck.reason,
+        message: whatsappCheck.message,
+      });
+    }
+
     const captchaResult = await verifyCaptcha(req.body?.captchaToken, 'school_application');
     if (!captchaResult.verified) {
       logger.warn({ reason: captchaResult.reason }, '[SchoolApplication] Captcha verification failed');
@@ -104,7 +117,7 @@ async function submitSchoolApplication(req, res) {
       schoolName: schoolName.trim(),
       cityCountry: cityCountry.trim(),
       role: role.trim(),
-      whatsapp: String(whatsapp).trim(),
+      whatsapp: whatsappCheck.e164,
       email: email.trim(),
       studentCount: studentCount.trim(),
       ageGroup: ageGroup.trim(),

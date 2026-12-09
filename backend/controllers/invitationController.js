@@ -1,6 +1,7 @@
 const { submitInvitationLead } = require('../services/lead.services');
 const { verifyCaptcha } = require('../services/captcha.service');
 const logger = require('../config/logger');
+const { parseWhatsAppNumber } = require('../utils/whatsappNumber');
 
 function normalizeLanguage(language) {
   if (!language || typeof language !== 'string') return null;
@@ -54,6 +55,18 @@ async function submitInvitation(req, res) {
       });
     }
 
+    // A number WhatsApp cannot open a chat with (wrong country code, impossible area code, missing digits) is refused
+    // here with a reason the form can show, instead of becoming a lead nobody can message.
+    const whatsappCheck = parseWhatsAppNumber(whatsapp, { language: normalizedLanguage });
+    if (!whatsappCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_WHATSAPP',
+        reason: whatsappCheck.reason,
+        message: whatsappCheck.message,
+      });
+    }
+
     const hasConsent = typeof consent === 'boolean'
       ? consent
       : typeof consent === 'string'
@@ -79,7 +92,7 @@ async function submitInvitation(req, res) {
     const { flodesk } = await submitInvitationLead({
       parentName: parentName.trim(),
       email: email.trim(),
-      whatsapp: String(whatsapp).trim(),
+      whatsapp: whatsappCheck.e164,
       age: String(age).trim(),
       language: normalizedLanguage,
       consent: hasConsent,

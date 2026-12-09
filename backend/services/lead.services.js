@@ -3,7 +3,7 @@ const {
   submitInvitationToFlodesk,
   getParentSegmentId,
 } = require('./flodeskService');
-const { buildWhatsAppLink } = require('./whatsappLinkService');
+const { buildWhatsAppLink, checkWhatsAppForList } = require('./whatsappLinkService');
 
 function normalizeLanguage(language) {
   if (!language || typeof language !== 'string') return 'en';
@@ -195,6 +195,7 @@ async function listLeads(params = {}) {
 
   const items = (rawItems || []).map((lead) => ({
     ...lead,
+    ...checkWhatsAppForList(lead.whatsapp, lead.language),
     whatsappLink: buildWhatsAppLink({
       whatsapp: lead.whatsapp,
       parentName: lead.parentName,
