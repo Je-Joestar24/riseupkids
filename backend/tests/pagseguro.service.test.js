@@ -122,7 +122,7 @@ describe('pagseguro.service', () => {
   describe('buildCheckoutPayload', () => {
     const user = { name: 'Maria Silva', email: 'maria@test.com' };
 
-    it('includes installment config and customer', () => {
+    it('includes the card config and customer', () => {
       const payload = buildCheckoutPayload({
         referenceId: 'ref123',
         user,
@@ -132,12 +132,8 @@ describe('pagseguro.service', () => {
       });
       expect(payload.reference_id).toBe('ref123');
       expect(payload.customer.tax_id).toBe('52998224725');
-      expect(payload.payment_methods_configs[0].config_options).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ option: 'INSTALLMENTS_LIMIT' }),
-          expect.objectContaining({ option: 'INTEREST_FREE_INSTALLMENTS' }),
-        ])
-      );
+      // nothing chosen means up front: one payment
+      expect(payload.payment_methods_configs[0].config_options).toEqual([{ option: 'INSTALLMENTS_LIMIT', value: '1' }]);
     });
 
     it('throws on invalid CPF', () => {

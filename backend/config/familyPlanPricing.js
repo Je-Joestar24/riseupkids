@@ -41,6 +41,13 @@ const MONTHLY_CENTS = {
   BRL: { 1: 7000, 2: 13000, 3: 18000, 4: 22000 },
 };
 
+/**
+ * Currencies where the year can also be paid in MONTHLY_PAYMENTS card installments: the total is the MONTHLY_CENTS
+ * amount times MONTHLY_PAYMENTS, charged once and split on the customer's card (PagBank "parcelado"). It is not a
+ * monthly subscription. The checkout page shows it next to the annual price. Empty the list to switch it off.
+ */
+const INSTALLMENT_CURRENCIES = ['BRL'];
+
 const deepFreeze = (value) => {
   Object.values(value).forEach((inner) => {
     if (inner && typeof inner === 'object') deepFreeze(inner);
@@ -56,4 +63,5 @@ module.exports = deepFreeze({
   REGION_CURRENCY,
   ANNUAL_CENTS,
   MONTHLY_CENTS,
+  INSTALLMENT_CURRENCIES,
 });

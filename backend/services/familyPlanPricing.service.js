@@ -97,6 +97,17 @@ function getMonthlyCents(regionOrCurrency, kids, { ignoreSwitch = false } = {}) 
   return pricing.MONTHLY_CENTS[currency][normalizeChildCount(kids)];
 }
 
+/**
+ * What a year costs when it is paid in card installments: 12 x the table's monthly amount, charged as one total.
+ * @throws {FamilyPlanPricingError} INSTALLMENTS_NOT_AVAILABLE for a currency that is not sold that way
+ */
+function getInstallmentTotalCents(currency, kids) {
+  if (!pricing.INSTALLMENT_CURRENCIES.includes(currency)) {
+    throw new FamilyPlanPricingError('INSTALLMENTS_NOT_AVAILABLE', 'Payment in installments is not available.');
+  }
+  return pricing.MONTHLY_CENTS[currency][normalizeChildCount(kids)] * pricing.MONTHLY_PAYMENTS;
+}
+
 /** 69900 -> "699.00" (what PayPal wants). */
 function centsToMajorString(cents) {
   if (!Number.isInteger(cents) || cents < 0) throw new TypeError('cents must be a whole number of 0 or more');
@@ -125,18 +136,23 @@ function listPriceCells({ includeMonthly = false } = {}) {
 
 /**
  * What the checkout pages are allowed to see (GET /api/checkout/pricing).
- * Monthly appears here only when MONTHLY_ENABLED is true.
+ * Monthly appears here only when MONTHLY_ENABLED is true. The card installments sold in Brazil are separate
+ * (installments / installmentCents).
  */
 function getPublicPricing() {
   const regions = {};
   for (const region of REGIONS) {
     const currency = pricing.REGION_CURRENCY[region];
+    const showInstallments = pricing.INSTALLMENT_CURRENCIES.includes(currency);
     const plans = childCounts().map((kids) => {
       const plan = { children: kids, annualCents: pricing.ANNUAL_CENTS[currency][kids] };
       if (pricing.MONTHLY_ENABLED) plan.monthlyCents = pricing.MONTHLY_CENTS[currency][kids];
+      if (showInstallments) plan.installmentCents = pricing.MONTHLY_CENTS[currency][kids];
       return plan;
     });
-    regions[region] = { currency, plans };
+    regions[region] = showInstallments
+      ? { currency, installments: pricing.MONTHLY_PAYMENTS, plans }
+      : { currency, plans };
   }
   const result = { minChildren: pricing.MIN_CHILDREN, maxChildren: pricing.MAX_CHILDREN, regions };
   if (pricing.MONTHLY_ENABLED) result.monthlyPayments = pricing.MONTHLY_PAYMENTS;
@@ -145,6 +161,7 @@ function getPublicPricing() {
 
 module.exports = {
   FamilyPlanPricingError,
+  getInstallmentTotalCents,
   MIN_CHILDREN: pricing.MIN_CHILDREN,
   MAX_CHILDREN: pricing.MAX_CHILDREN,
   MONTHLY_PAYMENTS: pricing.MONTHLY_PAYMENTS,

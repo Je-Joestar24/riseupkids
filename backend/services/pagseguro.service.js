@@ -2,8 +2,10 @@
  * PagBank (PagSeguro) Checkout API — Family Plan (Brazil).
  * Hosted checkout: POST /checkouts, GET /checkouts/{id}.
  *
- * PagBank is Brazil only, so it only ever charges the BRL annual price from the ONE price list
- * (config/familyPlanPricing.js, via familyPlanPricing.service.js): 1 to 4 children, paid once.
+ * PagBank is Brazil only, so it charges BRL from the ONE price list (config/familyPlanPricing.js, via
+ * familyPlanPricing.service.js), 1 to 4 children, for one year, in one of two ways (paymentPlan):
+ *   upfront      - the annual price, in one payment (card or PIX)
+ *   installments - 12 x the table's monthly amount, split on the card by PagBank (card only, no interest added)
  * The amount is sent with every checkout; nothing is created on PagBank's side.
  * There is no activity box any more: nothing is added on top of the plan price.
  */
@@ -15,8 +17,6 @@ const logger = require('../config/logger');
 const {
   PAGSEGURO_API_BASE,
   PAGSEGURO_ACCESS_TOKEN,
-  INSTALLMENTS_LIMIT,
-  INTEREST_FREE_INSTALLMENTS,
   SOFT_DESCRIPTOR,
   isPagseguroConfigured,
   getWebhookBaseUrl,
@@ -44,18 +44,35 @@ function normalizeChildCount(childCount) {
 //   return perChild * count;
 // }
 
-/** The annual BRL price for the whole family, in centavos. */
-function getPlanAmountCents(childCount) {
-  return pricing.getAnnualCents('BRL', normalizeChildCount(childCount));
+const PAYMENT_PLANS = ['upfront', 'installments'];
+
+/**
+ * Nothing sent means up front. Anything else that is not a known plan is refused: it must never be guessed.
+ * @throws {FamilyPlanPricingError}
+ */
+function normalizePaymentPlan(paymentPlan) {
+  if (paymentPlan === undefined || paymentPlan === null || paymentPlan === '') return 'upfront';
+  if (!PAYMENT_PLANS.includes(paymentPlan)) {
+    throw new pricing.FamilyPlanPricingError('INVALID_PAYMENT_PLAN', 'paymentPlan must be "upfront" or "installments".');
+  }
+  return paymentPlan;
+}
+
+/** What the whole family pays for the year, in centavos. */
+function getPlanAmountCents(childCount, paymentPlan) {
+  const count = normalizeChildCount(childCount);
+  return normalizePaymentPlan(paymentPlan) === 'installments'
+    ? pricing.getInstallmentTotalCents('BRL', count)
+    : pricing.getAnnualCents('BRL', count);
 }
 
 /**
  * Build PagBank line items (amounts in centavos): exactly one line, the plan, nothing added on top.
  * @returns {{ items: object[], totalCents: number }}
  */
-function buildCheckoutLineItems(childCount) {
+function buildCheckoutLineItems(childCount, options) {
   const count = normalizeChildCount(childCount);
-  const planCents = getPlanAmountCents(count);
+  const planCents = getPlanAmountCents(count, options?.paymentPlan);
   const childWord = count === 1 ? 'child' : 'children';
 
   const items = [
@@ -229,8 +246,8 @@ function getPagseguroConfig() {
     currency: pricing.resolveCurrency('br'),
     minChildren: MIN_CHILDREN,
     maxChildren: MAX_CHILDREN,
-    installmentsLimit: INSTALLMENTS_LIMIT,
-    interestFreeInstallments: INTEREST_FREE_INSTALLMENTS,
+    installmentsLimit: pricing.MONTHLY_PAYMENTS,
+    interestFreeInstallments: pricing.MONTHLY_PAYMENTS,
     paymentMethods: ['CREDIT_CARD', 'PIX'],
   };
 }
@@ -247,6 +264,7 @@ function buildCheckoutPayload({
   successUrl,
   cancelUrl,
   termsVersion,
+  paymentPlan,
 }) {
   const cpf = normalizeTaxId(taxId);
   if (!isValidCpf(cpf)) {
@@ -260,7 +278,17 @@ function buildCheckoutPayload({
     );
   }
 
-  const { items } = buildCheckoutLineItems(childCount);
+  const plan = normalizePaymentPlan(paymentPlan);
+  const { items } = buildCheckoutLineItems(childCount, { paymentPlan: plan });
+  // PagBank cannot force an exact number: in installments the customer picks up to 12, none with interest.
+  // Up front is one payment, otherwise the cheaper price could be split too.
+  const inInstallments = plan === 'installments';
+  const cardOptions = inInstallments
+    ? [
+        { option: 'INSTALLMENTS_LIMIT', value: String(pricing.MONTHLY_PAYMENTS) },
+        { option: 'INTEREST_FREE_INSTALLMENTS', value: String(pricing.MONTHLY_PAYMENTS) },
+      ]
+    : [{ option: 'INSTALLMENTS_LIMIT', value: '1' }];
   const webhookBase = getWebhookBaseUrl();
   const { successUrl: finalSuccessUrl, cancelUrl: finalCancelUrl } = resolvePagbankRedirectUrls(
     successUrl,
@@ -278,19 +306,9 @@ function buildCheckoutPayload({
       phone: normalizedPhone,
     },
     items,
-    payment_methods: [{ type: 'CREDIT_CARD' }, { type: 'PIX' }],
-    payment_methods_configs: [
-      {
-        type: 'CREDIT_CARD',
-        config_options: [
-          { option: 'INSTALLMENTS_LIMIT', value: String(INSTALLMENTS_LIMIT) },
-          {
-            option: 'INTEREST_FREE_INSTALLMENTS',
-            value: String(INTEREST_FREE_INSTALLMENTS),
-          },
-        ],
-      },
-    ],
+    // PIX pays everything at once, so it is only offered up front
+    payment_methods: inInstallments ? [{ type: 'CREDIT_CARD' }] : [{ type: 'CREDIT_CARD' }, { type: 'PIX' }],
+    payment_methods_configs: [{ type: 'CREDIT_CARD', config_options: cardOptions }],
     soft_descriptor: SOFT_DESCRIPTOR,
     redirect_url: finalSuccessUrl,
     return_url: finalReturnUrl,
@@ -316,10 +334,11 @@ async function createPagbankCheckout({
   successUrl,
   cancelUrl,
   termsVersion,
+  paymentPlan,
 }) {
   // What the customer sent is checked first, so a bad child count is a 400 whatever the server's own set-up is
   const count = normalizeChildCount(childCount);
-  const { totalCents } = buildCheckoutLineItems(count);
+  const { totalCents } = buildCheckoutLineItems(count, { paymentPlan });
 
   if (!isPagseguroConfigured()) {
     throw new Error('PagBank is not configured. Set PAGSEGURO_ACCESS_TOKEN.');
@@ -335,6 +354,7 @@ async function createPagbankCheckout({
     successUrl,
     cancelUrl,
     termsVersion,
+    paymentPlan,
   });
 
   try {

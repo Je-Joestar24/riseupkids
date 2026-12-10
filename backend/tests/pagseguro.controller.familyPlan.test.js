@@ -123,3 +123,39 @@ describe('create-checkout: bad input is a 400, never a plan', () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 });
+
+describe('create-checkout: 12 installments (Brazil)', () => {
+  const installmentTotal = { 1: 84000, 2: 156000, 3: 216000, 4: 264000 }; // 12 x R$70 / 130 / 180 / 220
+
+  it.each([[1], [2], [3], [4]])('%i child(ren): charges 12 x the table amount, card only, up to 12 with no interest', async (kids) => {
+    const res = await post({ childCount: kids, paymentPlan: 'installments', ...person });
+
+    expect(res.status).toBe(201);
+    expect(res.body.amountCents).toBe(installmentTotal[kids]);
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ childCount: kids, amountCents: installmentTotal[kids] }));
+    const sent = axios.post.mock.calls[0][1];
+    expect(sent.items).toEqual([expect.objectContaining({ unit_amount: installmentTotal[kids] })]);
+    expect(sent.payment_methods).toEqual([{ type: 'CREDIT_CARD' }]);
+    expect(sent.payment_methods_configs[0].config_options).toEqual([
+      { option: 'INSTALLMENTS_LIMIT', value: '12' },
+      { option: 'INTEREST_FREE_INSTALLMENTS', value: '12' },
+    ]);
+  });
+
+  it.each([[undefined], ['upfront']])('paymentPlan %p: the annual price in ONE payment, card or PIX', async (paymentPlan) => {
+    const res = await post({ childCount: 1, paymentPlan, ...person });
+
+    expect(res.body.amountCents).toBe(69900);
+    const sent = axios.post.mock.calls[0][1];
+    expect(sent.payment_methods).toEqual([{ type: 'CREDIT_CARD' }, { type: 'PIX' }]);
+    expect(sent.payment_methods_configs[0].config_options).toEqual([{ option: 'INSTALLMENTS_LIMIT', value: '1' }]);
+  });
+
+  it.each([['monthly'], ['12x'], [12], [true]])('an unknown payment plan %p is a 400: nothing saved, nothing sent', async (paymentPlan) => {
+    const res = await post({ childCount: 1, paymentPlan, ...person });
+
+    expect(res.status).toBe(400);
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+});

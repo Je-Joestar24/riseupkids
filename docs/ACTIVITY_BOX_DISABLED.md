@@ -25,7 +25,7 @@ Sale site (`riseupkids-sale/web`, its own repository):
 - `src/components/checkout/register/RgisterForm.jsx`: `addBox` passed to the payment calls.
 - The box texts (`checkout.box.*`) are still in `src/i18n/pt.json`, `en.json` and `es.json` (JSON cannot hold comments); nothing uses them. The image `src/assets/images/box.png` is still there.
 
-Not in the box code but related: the guarantee text in the order summaries still says "The physical box is not refundable after shipping."
+Also removed with the client's checkout mock-up (December 2026): the line "The physical box is not refundable after shipping" in the order summary (`checkout.summary.guaranteeFooter`), and the paragraph about hands-on activities on the plan card (`checkout.select.materialsDescription`). To switch the box back on, restore both from git history.
 
 ## What the backend does today with a box request
 

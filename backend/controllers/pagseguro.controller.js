@@ -75,6 +75,7 @@ exports.createCheckout = async (req, res, next) => {
       successUrl,
       cancelUrl,
       termsVersion,
+      paymentPlan,
     } = req.body || {};
 
     if (childCount === undefined || childCount === null) {
@@ -101,7 +102,7 @@ exports.createCheckout = async (req, res, next) => {
     // Refuses 0, 5 or more, decimals and text with a 400 (FamilyPlanPricingError) before anything is saved
     const count = normalizeChildCount(childCount);
     // const withBox = Boolean(addBox);   // activity box: switched off (then buildCheckoutLineItems(count, withBox))
-    const { totalCents } = buildCheckoutLineItems(count);
+    const { totalCents } = buildCheckoutLineItems(count, { paymentPlan });
     const referenceId = generateReferenceId();
 
     const pending = await PagSeguroCheckout.create({
@@ -126,6 +127,7 @@ exports.createCheckout = async (req, res, next) => {
         successUrl,
         cancelUrl,
         termsVersion,
+        paymentPlan,
       });
 
       pending.pagbankCheckoutId = result.checkoutId;

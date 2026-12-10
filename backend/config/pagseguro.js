@@ -15,19 +15,6 @@ const PAGSEGURO_ACCESS_TOKEN = (process.env.PAGSEGURO_ACCESS_TOKEN || '').trim()
 /** Optional separate signing token (some accounts use iBanking token distinct from Connect Bearer). */
 const PAGSEGURO_WEBHOOK_TOKEN = (process.env.PAGSEGURO_WEBHOOK_TOKEN || '').trim();
 
-const INSTALLMENTS_LIMIT = Math.min(
-  12,
-  Math.max(1, parseInt(process.env.PAGSEGURO_INSTALLMENTS_LIMIT || '12', 10) || 12)
-);
-
-const INTEREST_FREE_INSTALLMENTS = Math.min(
-  INSTALLMENTS_LIMIT,
-  Math.max(
-    0,
-    parseInt(process.env.PAGSEGURO_INTEREST_FREE_INSTALLMENTS || '12', 10) || 12
-  )
-);
-
 const SOFT_DESCRIPTOR = (process.env.PAGSEGURO_SOFT_DESCRIPTOR || 'RISEUPKIDS').slice(0, 17);
 
 function isPagseguroConfigured() {
@@ -64,8 +51,6 @@ module.exports = {
   PAGSEGURO_API_BASE,
   PAGSEGURO_ACCESS_TOKEN,
   PAGSEGURO_WEBHOOK_TOKEN,
-  INSTALLMENTS_LIMIT,
-  INTEREST_FREE_INSTALLMENTS,
   SOFT_DESCRIPTOR,
   isPagseguroConfigured,
   isPagseguroSandbox,

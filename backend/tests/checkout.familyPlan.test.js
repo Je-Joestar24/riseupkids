@@ -51,11 +51,12 @@ describe('GET /api/checkout/pricing', () => {
     expect(res.body.maxChildren).toBe(4);
     expect(res.body.regions.br).toEqual({
       currency: 'BRL',
+      installments: 12,
       plans: [
-        { children: 1, annualCents: 69900 },
-        { children: 2, annualCents: 129900 },
-        { children: 3, annualCents: 179900 },
-        { children: 4, annualCents: 219900 },
+        { children: 1, annualCents: 69900, installmentCents: 7000 },
+        { children: 2, annualCents: 129900, installmentCents: 13000 },
+        { children: 3, annualCents: 179900, installmentCents: 18000 },
+        { children: 4, annualCents: 219900, installmentCents: 22000 },
       ],
     });
     expect(res.body.regions.us.plans.map((p) => p.annualCents)).toEqual([12000, 19000, 25000, 31000]);
