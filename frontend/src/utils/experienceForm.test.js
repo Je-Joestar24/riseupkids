@@ -61,6 +61,8 @@ describe('a new form', () => {
       title: '',
       description: '',
       isPublished: false,
+      isFreeResource: false,
+      translations: { pt: { title: '', description: '' }, es: { title: '', description: '' } },
       videos: [],
       printable: { source: 'link', link: '', button: '' },
       cover: { url: null, file: null, remove: false },
@@ -456,7 +458,15 @@ describe('what is sent', () => {
       { title: 'Two', embedUrl: LINK_2 },
     ]);
     expect(JSON.parse(get(data, 'printable'))).toEqual({ link: 'https://riseup.kids/a.pdf', button: 'Print' });
-    expect(entries(data).map(([name]) => name).sort()).toEqual(['description', 'isPublished', 'printable', 'title', 'videos']);
+    expect(entries(data).map(([name]) => name).sort()).toEqual([
+      'description',
+      'isFreeResource',
+      'isPublished',
+      'printable',
+      'title',
+      'translations',
+      'videos',
+    ]);
   });
 
   it('says false for a draft', () => {
@@ -834,5 +844,46 @@ describe('the printable link problem while "Upload a file" is chosen', () => {
     const { errors, other } = placeServerErrors([{ field: 'printable.link', message: 'Printable link must use https.' }], form);
     expect(errors['printable.link']).toBe('Printable link must use https.');
     expect(other).toEqual([]);
+  });
+});
+
+describe('the Free Resources page fields', () => {
+  const texts = (overrides = {}) => ({ pt: { title: '', description: '' }, es: { title: '', description: '' }, ...overrides });
+
+  it('is read from a saved experience, with both languages always there', () => {
+    const form = formFromExperience({ isFreeResource: true, translations: { pt: { title: 'Cores' } } });
+    expect(form.isFreeResource).toBe(true);
+    expect(form.translations).toEqual(texts({ pt: { title: 'Cores', description: '' } }));
+    expect(formFromExperience({}).isFreeResource).toBe(false);
+    expect(formFromExperience({}).translations).toEqual(texts());
+  });
+
+  it('is sent trimmed, as text the server reads', () => {
+    const data = buildFormData(valid({ isFreeResource: true, translations: texts({ es: { title: ' Colores ', description: ' Texto ' } }) }));
+    expect(data.get('isFreeResource')).toBe('true');
+    expect(JSON.parse(data.get('translations'))).toEqual(texts({ es: { title: 'Colores', description: 'Texto' } }));
+    expect(buildFormData(valid()).get('isFreeResource')).toBe('false');
+  });
+
+  it('is checked against the same limits as the main text', () => {
+    const errors = validateForm(valid({ translations: texts({ pt: { title: 'x'.repeat(201), description: '' }, es: { title: '', description: 'x'.repeat(1001) } }) }));
+    expect(errors['translations.pt.title']).toBe('Portuguese title cannot exceed 200 characters.');
+    expect(errors['translations.es.description']).toBe('Spanish description cannot exceed 1000 characters.');
+    expect(countErrors(validateForm(valid({ translations: texts({ pt: { title: 'x'.repeat(200), description: 'x'.repeat(1000) } }) })))).toBe(0);
+  });
+
+  it('takes the admin to the box with the problem, and places what the server says there', () => {
+    const form = valid();
+    const { errors, other } = placeServerErrors([{ field: 'translations.es.title', message: 'Too long.' }], form);
+    expect(errors['translations.es.title']).toBe('Too long.');
+    expect(other).toEqual([]);
+    expect(errorFieldIds(errors, form)).toEqual(['experience-es-title']);
+  });
+
+  it('counts as an unsaved change', () => {
+    const start = valid();
+    expect(isFormDirty({ ...start, isFreeResource: true }, start)).toBe(true);
+    expect(isFormDirty({ ...start, translations: texts({ pt: { title: 'a', description: '' } }) }, start)).toBe(true);
+    expect(isFormDirty({ ...start, translations: texts() }, start)).toBe(false);
   });
 });

@@ -19,6 +19,7 @@ const {
   findPublishProblems,
   escapeRegex,
   sanitizeFileName,
+  TRANSLATION_LANGUAGES,
 } = require('../utils/experienceValidation.util');
 
 const IMAGE_FOLDER = 'experiences/images';
@@ -27,6 +28,15 @@ const FILE_FOLDER = 'experiences/files';
 // ---------------------------------------------------------------- output shapes
 
 const asId = (value) => (value === undefined || value === null ? null : String(value));
+
+/** Both languages, always present, so the editor never has to guess. */
+const toTranslations = (translations) =>
+  Object.fromEntries(
+    TRANSLATION_LANGUAGES.map((language) => {
+      const entry = (translations && translations[language]) || {};
+      return [language, { title: entry.title || '', description: entry.description || '' }];
+    })
+  );
 
 /** The whole experience, as the editor needs it. The internal database id is never returned. */
 function toDetail(doc) {
@@ -52,6 +62,8 @@ function toDetail(doc) {
     },
     order: doc.order || 0,
     isPublished: Boolean(doc.isPublished),
+    isFreeResource: Boolean(doc.isFreeResource),
+    translations: toTranslations(doc.translations),
     publishedAt: doc.publishedAt || null,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
@@ -68,6 +80,7 @@ function toSummary(doc) {
     videoCount: Array.isArray(doc.videos) ? doc.videos.length : 0,
     order: doc.order || 0,
     isPublished: Boolean(doc.isPublished),
+    isFreeResource: Boolean(doc.isFreeResource),
     publishedAt: doc.publishedAt || null,
     updatedAt: doc.updatedAt,
   };
@@ -248,6 +261,8 @@ async function createExperience(input, { files = {}, userId = null } = {}) {
         button: printable.button || undefined,
       },
       order: ((last && last.order) || 0) + 1,
+      isFreeResource: value.isFreeResource === true,
+      translations: value.translations,
       isPublished: wantsPublish,
       publishedAt: wantsPublish ? new Date() : null,
       createdBy: userId,
@@ -300,6 +315,10 @@ async function updateExperience(
   if (value.title !== undefined) doc.title = value.title;
   if (value.description !== undefined) doc.description = value.description;
   if (value.videos !== undefined) doc.videos = value.videos;
+  if (value.isFreeResource !== undefined) doc.isFreeResource = value.isFreeResource;
+  for (const [language, entry] of Object.entries(value.translations || {})) {
+    doc.set(`translations.${language}`, entry);
+  }
   if (value.printable !== undefined) {
     doc.printable.link = value.printable.link;
     doc.printable.button = value.printable.button;

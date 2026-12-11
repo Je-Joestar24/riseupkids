@@ -433,3 +433,15 @@ describe('the printable: a link or an uploaded file', () => {
     expect(state.saved).toBe(false);
   });
 });
+
+describe('the translated text of the Free Resources page', () => {
+  const ready = () => initialEditorState({ isEdit: false });
+
+  it('changes one box and leaves the others, clearing only its own problem', () => {
+    const state = { ...ready(), fieldErrors: { rows: {}, 'translations.pt.title': 'a', 'translations.es.title': 'b' } };
+    const next = experienceEditorReducer(state, { type: 'set-translation', language: 'pt', name: 'title', value: 'Cores' });
+    expect(next.form.translations).toEqual({ pt: { title: 'Cores', description: '' }, es: { title: '', description: '' } });
+    expect(next.fieldErrors).toEqual({ rows: {}, 'translations.es.title': 'b' });
+    expect(state.form.translations.pt.title).toBe('');
+  });
+});

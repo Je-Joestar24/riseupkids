@@ -10,6 +10,7 @@ import { countErrors, errorFieldIds, findPublishProblems, validateForm } from '.
 import ExperienceDetailsSection from './ExperienceDetailsSection';
 import ExperienceVideosSection from './ExperienceVideosSection';
 import ExperienceStatusCard from './ExperienceStatusCard';
+import ExperienceFreeResourceCard from './ExperienceFreeResourceCard';
 import { ExperienceCoverCard, ExperiencePrintableCard } from './ExperiencePicturesCards';
 import ExperienceSaveBar from './ExperienceSaveBar';
 import ExperienceSaveBanner from './ExperienceSaveBanner';
@@ -64,6 +65,7 @@ const ExperienceEditorMain = () => {
 
   // ------------------------------------------------------------ changes (stable, so the video rows are not redrawn for nothing)
   const onField = useCallback((name, value) => dispatch({ type: 'set-field', name, value }), [dispatch]);
+  const onTranslation = useCallback((language, name, value) => dispatch({ type: 'set-translation', language, name, value }), [dispatch]);
   const onPrintable = useCallback((name, value) => dispatch({ type: 'set-printable', name, value }), [dispatch]);
   const onAddVideo = useCallback(() => dispatch({ type: 'add-video' }), [dispatch]);
   const onVideoChange = useCallback((key, patch) => dispatch({ type: 'update-video', key, patch }), [dispatch]);
@@ -258,6 +260,14 @@ const ExperienceEditorMain = () => {
               onRemove={onRemoveVideo}
               onMove={onMoveVideo}
               onPreview={onPreview}
+            />
+            <ExperienceFreeResourceCard
+              isFreeResource={form.isFreeResource}
+              isPublished={form.isPublished}
+              translations={form.translations}
+              errors={errors}
+              onToggle={onField}
+              onChange={onTranslation}
             />
           </Stack>
           <Stack spacing={2}>

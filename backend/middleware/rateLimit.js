@@ -115,6 +115,15 @@ const experienceAccessLimiter = makeAuthLimiter({
   limit: envInt('EXPERIENCE_ACCESS_MAX', 20),
 });
 
+/**
+ * Free Resources page: the public list and opening one experience. Nothing here can be guessed or costs
+ * money, so the cap is only against a runaway client; a school behind one address browses comfortably.
+ */
+const freeResourceLimiter = makeAuthLimiter({
+  windowMs: envInt('FREE_RESOURCE_WINDOW_MS', 15 * MINUTE),
+  limit: envInt('FREE_RESOURCE_MAX', 300),
+});
+
 module.exports = {
   makeAuthLimiter,
   rateLimitHandler,
@@ -125,4 +134,5 @@ module.exports = {
   twoFactorLimiter,
   publicFormLimiter,
   experienceAccessLimiter,
+  freeResourceLimiter,
 };

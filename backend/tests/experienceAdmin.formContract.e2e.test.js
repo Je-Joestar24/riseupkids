@@ -337,7 +337,7 @@ describe('saving an edit from the form', () => {
   it('the experience the form loads has everything it needs to send back', async () => {
     const res = await request(app).get(`${BASE}/${created.uuid}`).set('Authorization', `Bearer ${adminToken}`);
     expect(Object.keys(res.body.data).sort()).toEqual(
-      ['coverImage', 'createdAt', 'description', 'isPublished', 'order', 'printable', 'publishedAt', 'title', 'updatedAt', 'uuid', 'videos'].sort()
+      ['coverImage', 'createdAt', 'description', 'isFreeResource', 'isPublished', 'order', 'printable', 'publishedAt', 'title', 'translations', 'updatedAt', 'uuid', 'videos'].sort()
     );
     expect(Object.keys(res.body.data.videos[0]).sort()).toEqual(['embedUrl', 'id', 'position', 'title']);
     expect(Object.keys(res.body.data.printable).sort()).toEqual(['button', 'file', 'fileName', 'image', 'link']);

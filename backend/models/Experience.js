@@ -84,6 +84,24 @@ const experienceSchema = new mongoose.Schema(
         maxlength: LIMITS.PRINTABLE_BUTTON_MAX,
       },
     },
+    // The public Free Resources page on the sales site shows a published experience only when this is on.
+    // Off by default: everything else is for signed-in families.
+    isFreeResource: {
+      type: Boolean,
+      default: false,
+    },
+    // Title and description for that page, which is in Portuguese and Spanish. An empty one falls back
+    // (Spanish -> Portuguese -> the main text). The app keeps using the main title and description.
+    translations: {
+      pt: {
+        title: { type: String, trim: true, default: '', maxlength: LIMITS.TITLE_MAX },
+        description: { type: String, trim: true, default: '', maxlength: LIMITS.DESCRIPTION_MAX },
+      },
+      es: {
+        title: { type: String, trim: true, default: '', maxlength: LIMITS.TITLE_MAX },
+        description: { type: String, trim: true, default: '', maxlength: LIMITS.DESCRIPTION_MAX },
+      },
+    },
     // Position in the list children see (1 = first).
     order: {
       type: Number,

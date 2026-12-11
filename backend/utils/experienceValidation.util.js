@@ -23,6 +23,10 @@ const LIMITS = Object.freeze({
 
 const DEFAULT_PRINTABLE_BUTTON = 'Print here';
 
+/** Languages of the public Free Resources page that can have their own title and description. */
+const TRANSLATION_LANGUAGES = Object.freeze(['pt', 'es']);
+const LANGUAGE_NAMES = Object.freeze({ pt: 'Portuguese', es: 'Spanish' });
+
 /** The Bunny "player" host serves the same videos as the "iframe" host; links are always stored on the iframe host. */
 const BUNNY_PLAYER_HOST = 'player.mediadelivery.net';
 
@@ -231,6 +235,44 @@ function checkPrintable(raw, errors) {
   return { link, button };
 }
 
+/** Only the languages that are sent are returned, so editing one never empties the other. */
+function checkTranslations(raw, errors) {
+  if (raw === undefined || raw === null) return null;
+  if (!isPlainObject(raw)) {
+    errors.push({ field: 'translations', message: 'Translations must be an object with pt and es.' });
+    return null;
+  }
+  const value = {};
+  for (const language of TRANSLATION_LANGUAGES) {
+    if (!hasOwn(raw, language)) continue;
+    const entry = raw[language];
+    if (!isPlainObject(entry)) {
+      errors.push({
+        field: `translations.${language}`,
+        message: `The ${LANGUAGE_NAMES[language]} text must have a title and a description.`,
+      });
+      continue;
+    }
+    value[language] = {
+      title: checkText(entry.title, {
+        field: `translations.${language}.title`,
+        label: `${LANGUAGE_NAMES[language]} title`,
+        required: false,
+        max: LIMITS.TITLE_MAX,
+        errors,
+      }),
+      description: checkText(entry.description, {
+        field: `translations.${language}.description`,
+        label: `${LANGUAGE_NAMES[language]} description`,
+        required: false,
+        max: LIMITS.DESCRIPTION_MAX,
+        errors,
+      }),
+    };
+  }
+  return value;
+}
+
 function toBoolean(value) {
   if (typeof value === 'boolean') return value;
   if (value === 'true') return true;
@@ -279,6 +321,15 @@ function validateExperienceInput(input, { partial = false } = {}) {
     const flag = toBoolean(body.isPublished);
     if (flag === undefined) errors.push({ field: 'isPublished', message: 'Published must be true or false.' });
     else value.isPublished = flag;
+  }
+  if (hasOwn(body, 'isFreeResource')) {
+    const flag = toBoolean(body.isFreeResource);
+    if (flag === undefined) errors.push({ field: 'isFreeResource', message: 'Free resource must be true or false.' });
+    else value.isFreeResource = flag;
+  }
+  if (hasOwn(body, 'translations')) {
+    const translations = checkTranslations(body.translations, errors);
+    if (translations) value.translations = translations;
   }
   return { value, errors };
 }
@@ -368,6 +419,7 @@ const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'
 module.exports = {
   LIMITS,
   DEFAULT_PRINTABLE_BUTTON,
+  TRANSLATION_LANGUAGES,
   ExperienceError,
   isValidExperienceUuid,
   isValidVideoId,

@@ -87,6 +87,12 @@ export function experienceEditorReducer(state, action) {
       return setForm(state, { ...state.form, [name]: value }, withoutKeys(state.fieldErrors, cleared));
     }
 
+    case 'set-translation': {
+      const { language, name, value } = action;
+      const translations = { ...state.form.translations, [language]: { ...state.form.translations[language], [name]: value } };
+      return setForm(state, { ...state.form, translations }, withoutKeys(state.fieldErrors, [`translations.${language}.${name}`]));
+    }
+
     case 'set-printable':
       return setForm(
         state,

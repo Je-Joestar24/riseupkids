@@ -69,8 +69,8 @@ const saved = (n = 1, overrides = {}) => ({
 /** The way the controller reads a request: text fields, and the videos and printable as JSON text. */
 const readInput = (body) => {
   const input = {};
-  for (const key of ['title', 'description', 'isPublished']) if (body.has(key)) input[key] = body.get(key);
-  for (const key of ['videos', 'printable']) if (body.has(key)) input[key] = JSON.parse(body.get(key));
+  for (const key of ['title', 'description', 'isPublished', 'isFreeResource']) if (body.has(key)) input[key] = body.get(key);
+  for (const key of ['videos', 'printable', 'translations']) if (body.has(key)) input[key] = JSON.parse(body.get(key));
   return input;
 };
 
@@ -107,6 +107,8 @@ const save = (uuid, body) => {
   }
   if (value.printable !== undefined) next.printable = { ...next.printable, link: value.printable.link, button: value.printable.button };
   if (value.isPublished !== undefined) next.isPublished = value.isPublished;
+  if (value.isFreeResource !== undefined) next.isFreeResource = value.isFreeResource;
+  if (value.translations !== undefined) next.translations = { ...next.translations, ...value.translations };
   if (next.isPublished) {
     const problems = server.findPublishProblems(next);
     if (problems.length) throw backendError(422, { success: false, code: 'PUBLISH_BLOCKED', message: 'This experience cannot be published yet.', errors: problems });
@@ -349,7 +351,15 @@ describe('adding: saving a draft', () => {
     expect(api.post).toHaveBeenCalledTimes(1);
     expect(api.post.mock.calls[0][0]).toBe('/admin/experiences');
     expect(api.post.mock.calls[0][2]).toEqual({ headers: { 'Content-Type': 'multipart/form-data' } });
-    expect(lastSave().input).toEqual({ title: '  Smoothie  '.trim(), description: 'Make one', isPublished: 'false', videos: [], printable: { link: '', button: '' } });
+    expect(lastSave().input).toEqual({
+      title: '  Smoothie  '.trim(),
+      description: 'Make one',
+      isPublished: 'false',
+      isFreeResource: 'false',
+      translations: { pt: { title: '', description: '' }, es: { title: '', description: '' } },
+      videos: [],
+      printable: { link: '', button: '' },
+    });
     expect(lastSave().fields).not.toContain('expectedUpdatedAt');
     expect(notice(store)).toMatchObject({ message: '"Smoothie" was created.', type: 'success', open: true });
     expect(db).toHaveLength(2);
@@ -1944,5 +1954,62 @@ describe('for a content creator (her own part of the site)', () => {
     await user.click(button('Cancel'));
 
     expect(where()).toBe('/admin/experiences');
+  });
+});
+
+// ================================================================ the public Free Resources page
+
+describe('the Free Resources page', () => {
+  const freeSwitch = () => screen.getByRole('checkbox', { name: 'Show on Free Resources' });
+
+  it('is off for a new experience, with no language boxes', () => {
+    renderEditor();
+    expect(freeSwitch()).not.toBeChecked();
+    expect(screen.getByText('Off. Only signed-in families can see it.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Portuguese title')).not.toBeInTheDocument();
+  });
+
+  it('switching it on warns who can watch, shows both languages, and saves what was typed', async () => {
+    const { user } = renderEditor();
+    type('Title', 'Colours at home');
+    await user.click(freeSwitch());
+
+    expect(screen.getByText(/Anyone who signs up with their email can watch/)).toBeInTheDocument();
+    expect(screen.getByText('It appears on the page once it is also Published.')).toBeInTheDocument();
+    type('Portuguese title', ' Cores em casa ');
+    type('Spanish description', 'Busquen colores');
+    await create(user);
+
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(lastSave().input.isFreeResource).toBe('true');
+    expect(db.at(-1)).toMatchObject({
+      isFreeResource: true,
+      translations: { pt: { title: 'Cores em casa', description: '' }, es: { title: '', description: 'Busquen colores' } },
+    });
+  });
+
+  it('shows what was saved, and switching it off keeps the texts', async () => {
+    db = [saved(1, { isFreeResource: true, translations: { pt: { title: 'Cores', description: '' }, es: { title: '', description: '' } } })];
+    const { user } = await openEdit();
+    expect(freeSwitch()).toBeChecked();
+    expect(field('Portuguese title')).toHaveValue('Cores');
+
+    await user.click(freeSwitch());
+    await saveChanges(user);
+
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(db[0].isFreeResource).toBe(false);
+    expect(db[0].translations.pt.title).toBe('Cores');
+  });
+
+  it('marks a title that is too long and does not send it', async () => {
+    const { user } = renderEditor();
+    type('Title', 'Colours');
+    await user.click(freeSwitch());
+    type('Spanish title', 'x'.repeat(201));
+    await create(user);
+
+    expect(screen.getByText('Spanish title cannot exceed 200 characters.')).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
   });
 });

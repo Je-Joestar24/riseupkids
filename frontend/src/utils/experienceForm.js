@@ -59,10 +59,28 @@ const emptyDocument = (url = null, name = '') => ({ url, name, file: null, remov
 /** How the printable is given to children: 'link' (a file on our own website) or 'file' (one that is uploaded). Never both. */
 export const PRINTABLE_SOURCE = Object.freeze({ LINK: 'link', FILE: 'file' });
 
+/** The languages of the public Free Resources page; each can have its own title and description. */
+export const TRANSLATION_LANGUAGES = Object.freeze([
+  Object.freeze({ code: 'pt', name: 'Portuguese' }),
+  Object.freeze({ code: 'es', name: 'Spanish' }),
+]);
+const TRANSLATION_FIELDS = Object.freeze([
+  Object.freeze({ name: 'title', label: 'title', max: LIMITS.TITLE_MAX }),
+  Object.freeze({ name: 'description', label: 'description', max: LIMITS.DESCRIPTION_MAX }),
+]);
+const TRANSLATION_KEYS = TRANSLATION_LANGUAGES.flatMap(({ code }) => TRANSLATION_FIELDS.map(({ name }) => `translations.${code}.${name}`));
+
+const translationsFrom = (source) =>
+  Object.fromEntries(
+    TRANSLATION_LANGUAGES.map(({ code }) => [code, { title: source?.[code]?.title || '', description: source?.[code]?.description || '' }])
+  );
+
 export const emptyForm = () => ({
   title: '',
   description: '',
   isPublished: false,
+  isFreeResource: false,
+  translations: translationsFrom(),
   videos: [],
   printable: { source: PRINTABLE_SOURCE.LINK, link: '', button: '' },
   cover: emptyPicture(),
@@ -78,6 +96,8 @@ export const formFromExperience = (experience) => {
     title: source.title || '',
     description: source.description || '',
     isPublished: Boolean(source.isPublished),
+    isFreeResource: Boolean(source.isFreeResource),
+    translations: translationsFrom(source.translations),
     videos: (source.videos || []).map((video) => ({
       key: video.id,
       id: video.id,
@@ -191,6 +211,14 @@ export const validateForm = (form) => {
     errors.description = `Description cannot exceed ${LIMITS.DESCRIPTION_MAX} characters.`;
   }
 
+  TRANSLATION_LANGUAGES.forEach(({ code, name: language }) => {
+    TRANSLATION_FIELDS.forEach(({ name, label, max }) => {
+      if (form.translations[code][name].trim().length > max) {
+        errors[`translations.${code}.${name}`] = `${language} ${label} cannot exceed ${max} characters.`;
+      }
+    });
+  });
+
   if (form.videos.length > LIMITS.MAX_VIDEOS) {
     errors.videos = `An experience can have at most ${LIMITS.MAX_VIDEOS} videos.`;
   }
@@ -253,6 +281,11 @@ export const errorFieldIds = (errors, form) => {
     if (row && row.embedUrl) ids.push(`video-${video.key}-link`);
   });
   if (errors.videos && form.videos.length === 0) ids.push('experience-add-video');
+  TRANSLATION_LANGUAGES.forEach(({ code }) => {
+    TRANSLATION_FIELDS.forEach(({ name }) => {
+      if (errors[`translations.${code}.${name}`]) ids.push(`experience-${code}-${name}`);
+    });
+  });
   if (errors['printable.link']) ids.push('printable-link');
   if (errors['printable.button']) ids.push('printable-button');
   return ids;
@@ -267,6 +300,8 @@ const snapshot = (form) =>
     title: form.title,
     description: form.description,
     isPublished: form.isPublished,
+    isFreeResource: form.isFreeResource,
+    translations: form.translations,
     videos: form.videos.map((video) => [video.id, video.title, video.embedUrl]),
     printable: form.printable,
     cover: pictureSnapshot(form.cover),
@@ -297,6 +332,18 @@ export const buildFormData = (form, { expectedUpdatedAt = null } = {}) => {
   data.append('title', form.title.trim());
   data.append('description', form.description.trim());
   data.append('isPublished', String(form.isPublished));
+  data.append('isFreeResource', String(form.isFreeResource));
+  data.append(
+    'translations',
+    JSON.stringify(
+      Object.fromEntries(
+        TRANSLATION_LANGUAGES.map(({ code }) => [
+          code,
+          { title: form.translations[code].title.trim(), description: form.translations[code].description.trim() },
+        ])
+      )
+    )
+  );
   data.append(
     'videos',
     JSON.stringify(
@@ -348,7 +395,7 @@ export const placeServerErrors = (list, form) => {
       other.push(message);
       return;
     }
-    if (['title', 'description', 'videos', 'printable.link', 'printable.button'].includes(field)) {
+    if (['title', 'description', 'videos', 'printable.link', 'printable.button', ...TRANSLATION_KEYS].includes(field)) {
       errors[field] = errors[field] || message;
       return;
     }

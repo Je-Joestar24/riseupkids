@@ -25,7 +25,7 @@ const clamp = (lines) => ({
  */
 const ExperienceCard = ({ experience, busy = null, onTogglePublished, onEdit, onDelete }) => {
   const theme = useTheme();
-  const { title, description, coverImage, videoCount, isPublished, order, updatedAt } = experience;
+  const { title, description, coverImage, videoCount, isPublished, isFreeResource, order, updatedAt } = experience;
   const [coverFailed, setCoverFailed] = useState(false);
   useEffect(() => setCoverFailed(false), [coverImage]);
 
@@ -115,6 +115,9 @@ const ExperienceCard = ({ experience, busy = null, onTogglePublished, onEdit, on
             label={videoCountLabel(videoCount)}
             sx={{ fontFamily: 'Quicksand, sans-serif' }}
           />
+          {isFreeResource && (
+            <Chip size="small" color="info" variant="outlined" label="Free resource" sx={{ fontFamily: 'Quicksand, sans-serif' }} />
+          )}
           {updated && (
             <Typography variant="caption" sx={{ fontFamily: 'Quicksand, sans-serif', color: theme.palette.text.secondary }}>
               {updated}

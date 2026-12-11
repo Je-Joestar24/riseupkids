@@ -191,6 +191,14 @@ describe('ExperienceCard', () => {
     expect(screen.getByRole('button', { name: 'Edit Smoothie' })).toBeDisabled();
   });
 
+  it('says which ones are on the public Free Resources page', () => {
+    wrap(<ExperienceCard experience={experience} onTogglePublished={() => {}} onDelete={() => {}} />);
+    expect(screen.queryByText('Free resource')).not.toBeInTheDocument();
+    cleanup();
+    wrap(<ExperienceCard experience={{ ...experience, isFreeResource: true }} onTogglePublished={() => {}} onDelete={() => {}} />);
+    expect(screen.getByText('Free resource')).toBeInTheDocument();
+  });
+
   it('a published one offers to unpublish', async () => {
     const onTogglePublished = vi.fn();
     const user = userEvent.setup();

@@ -55,10 +55,10 @@ function parseJsonField(value, field) {
 function readInput(req) {
   const body = isObject(req.body) ? req.body : {};
   const input = {};
-  for (const key of ['title', 'description', 'isPublished']) {
+  for (const key of ['title', 'description', 'isPublished', 'isFreeResource']) {
     if (has(body, key)) input[key] = body[key];
   }
-  for (const key of ['videos', 'printable']) {
+  for (const key of ['videos', 'printable', 'translations']) {
     if (has(body, key)) input[key] = parseJsonField(body[key], key);
   }
   return input;
